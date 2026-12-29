@@ -1,0 +1,11 @@
+[package]
+name = "rust-orderbook"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+rand = "0.10.5"
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread", "net"] }
+tower-http = { version = "0.7.1", features = ["fs"] }
