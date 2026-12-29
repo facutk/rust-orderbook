@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   adjectives,
   animals,
@@ -15,11 +15,81 @@ function generateRandomEmail() {
   return `${handle}${number}@example.com`;
 }
 
+function formatTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function mergeMessages(current, incoming) {
+  const byId = new Map(current.map((item) => [item.id, item]));
+
+  for (const item of incoming) {
+    byId.set(item.id, item);
+  }
+
+  return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+
 export default function App() {
   const [email, setEmail] = useState(generateRandomEmail);
   const [message, setMessage] = useState('');
+  const [messages, setMessages] = useState([]);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const messagesRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHistory() {
+      try {
+        const response = await fetch('/api/messages');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const history = await response.json();
+        if (!cancelled) {
+          setMessages((current) => mergeMessages(current, history));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Failed to load messages:', error);
+        }
+      }
+    }
+
+    loadHistory();
+
+    const eventSource = new EventSource('/api/events');
+
+    eventSource.onopen = () => {
+      loadHistory();
+    };
+
+    eventSource.onmessage = (event) => {
+      try {
+        const incoming = JSON.parse(event.data);
+        if (!cancelled) {
+          setMessages((current) => mergeMessages(current, [incoming]));
+        }
+      } catch (error) {
+        console.error('Failed to parse message event:', error);
+      }
+    };
+
+    return () => {
+      cancelled = true;
+      eventSource.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    const container = messagesRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -56,6 +126,8 @@ export default function App() {
     }
   }
 
+  const trimmedEmail = email.trim();
+
   return (
     <main className="card">
       <h1>Chat</h1>
@@ -73,6 +145,40 @@ export default function App() {
         />
       </label>
 
+      <div
+        className="messages"
+        aria-label="Messages"
+        aria-live="polite"
+        ref={messagesRef}
+      >
+        {messages.length === 0 ? (
+          <p className="messages-empty">No messages yet. Say hi!</p>
+        ) : (
+          messages.map((item) => {
+            const createdAt = new Date(item.created_at);
+            const isOwn = item.email === trimmedEmail;
+
+            return (
+              <article
+                key={item.id}
+                className={isOwn ? 'message own' : 'message'}
+              >
+                <header className="message-meta">
+                  <span className="message-email">{item.email}</span>
+                  <time
+                    dateTime={createdAt.toISOString()}
+                    title={createdAt.toLocaleString()}
+                  >
+                    {formatTime(item.created_at)}
+                  </time>
+                </header>
+                <p className="message-text">{item.message}</p>
+              </article>
+            );
+          })
+        )}
+      </div>
+
       <form className="composer" onSubmit={handleSubmit}>
         <input
           id="message"
@@ -89,7 +195,7 @@ export default function App() {
         />
         <button
           type="submit"
-          disabled={sending || !email.trim() || !message.trim()}
+          disabled={sending || !trimmedEmail || !message.trim()}
         >
           {sending ? 'Sending…' : 'Send'}
         </button>

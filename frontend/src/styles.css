@@ -17,7 +17,7 @@ body {
   border-radius: 12px;
   background: #1e293b;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
-  width: min(90vw, 420px);
+  width: min(92vw, 480px);
   box-sizing: border-box;
 }
 
@@ -47,6 +47,61 @@ h1 {
 .composer input:focus {
   outline: 2px solid #38bdf8;
   outline-offset: 2px;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  height: 280px;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  box-sizing: border-box;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0f172a;
+}
+
+.messages-empty {
+  margin: auto;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.message {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  background: #334155;
+  overflow-wrap: anywhere;
+}
+
+.message.own {
+  align-self: flex-end;
+  background: #075985;
+}
+
+.message-meta {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin-bottom: 0.2rem;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+}
+
+.message-email {
+  font-weight: 600;
+}
+
+.message-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
 }
 
 .composer {
