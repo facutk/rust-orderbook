@@ -73,4 +73,4 @@ jobs:
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             debian@100.104.196.51 \
-            'sudo -n /usr/local/sbin/deploy-orderbook_deploy-service.sh'
+            'sudo -n /usr/local/sbin/deploy-orderbook-service.sh'
