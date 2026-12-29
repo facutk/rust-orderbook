@@ -23,8 +23,8 @@ use axum::{
     routing::{delete, get, post},
 };
 use market::{
-    Account, BookLevel, DEFAULT_INITIAL_BTC_SATS, DEFAULT_INITIAL_USD_UNITS, Market, MarketError,
-    Order, OrderStatus, Side, Trade, USD_UNITS_PER_USD,
+    Account, BookLevel, DEFAULT_INITIAL_USD_DOLLARS, DEFAULT_INITIAL_USD_UNITS, Market, MarketError,
+    Order, OrderStatus, SATS_PER_BTC, Side, Trade, USD_UNITS_PER_USD,
 };
 use math::sum;
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,7 @@ struct AppState {
     market: Arc<Mutex<Market>>,
     market_tx: broadcast::Sender<MarketEvent>,
     market_seq: Arc<AtomicU64>,
+    initial_btc_sats: i64,
 }
 
 impl AppState {
@@ -64,8 +65,39 @@ impl AppState {
             market: Arc::new(Mutex::new(seeded_market(starting_price_cents))),
             market_tx,
             market_seq: Arc::new(AtomicU64::new(0)),
+            initial_btc_sats: initial_btc_sats_for_price(starting_price_cents),
         }
     }
+}
+
+fn initial_btc_sats_for_price(starting_price_cents: i64) -> i64 {
+    btc_sats_for_usd_cents(DEFAULT_INITIAL_USD_DOLLARS * 100, starting_price_cents)
+}
+
+fn btc_sats_for_usd_cents(usd_cents: i64, price_cents: i64) -> i64 {
+    if usd_cents <= 0 || price_cents <= 0 {
+        return 0;
+    }
+
+    let sats = i128::from(usd_cents) * i128::from(SATS_PER_BTC) / i128::from(price_cents);
+    i64::try_from(sats).unwrap_or(i64::MAX)
+}
+
+fn seeded_level_quantity_sats(starting_price_cents: i64) -> i64 {
+    // Each seeded level is 5% of the demo BTC equivalent. With 8 levels per
+    // side, the visible book depth is roughly 40% of the starting balance.
+    (initial_btc_sats_for_price(starting_price_cents) / 20).max(1)
+}
+
+fn seeded_quantity_bounds(base_sats: i64) -> (i64, i64) {
+    let min = (base_sats.saturating_mul(3) / 5).max(1);
+    let max = (base_sats.saturating_mul(7) / 5).max(min);
+    (min, max)
+}
+
+fn jittered_level_quantity_sats(base_sats: i64) -> i64 {
+    let (min, max) = seeded_quantity_bounds(base_sats);
+    rand::random_range(min..=max)
 }
 
 fn seeded_market(starting_price_cents: i64) -> Market {
@@ -80,21 +112,21 @@ fn seeded_market(starting_price_cents: i64) -> Market {
     }
 
     let now = current_time_millis();
+    let base_quantity_sats = seeded_level_quantity_sats(starting_price_cents);
     for level in 1..=8i64 {
         let offset_cents = level * 10_000;
-        let quantity_sats = 25_000_000;
         let _ = market.place_limit_order(
             MARKET_MAKER_EMAIL,
             Side::Buy,
             starting_price_cents - offset_cents,
-            quantity_sats,
+            jittered_level_quantity_sats(base_quantity_sats),
             now,
         );
         let _ = market.place_limit_order(
             MARKET_MAKER_EMAIL,
             Side::Sell,
             starting_price_cents + offset_cents,
-            quantity_sats,
+            jittered_level_quantity_sats(base_quantity_sats),
             now,
         );
     }
@@ -562,7 +594,7 @@ async fn get_account(
     let account = market.ensure_account(
         email,
         DEFAULT_INITIAL_USD_UNITS,
-        DEFAULT_INITIAL_BTC_SATS,
+        state.initial_btc_sats,
     )?;
 
     Ok(Json(account_response(email, account)))
@@ -578,7 +610,11 @@ async fn faucet_account(
     }
 
     let mut market = state.market.lock().expect("market mutex poisoned");
-    let account = market.faucet_account(email)?;
+    let account = market.faucet_account(
+        email,
+        DEFAULT_INITIAL_USD_UNITS,
+        state.initial_btc_sats,
+    )?;
 
     Ok(Json(account_response(email, account)))
 }
@@ -769,22 +805,22 @@ mod tests {
 
         let mut market = Market::new();
         market
-            .ensure_account("a@example.com", DEFAULT_INITIAL_USD_UNITS, DEFAULT_INITIAL_BTC_SATS)
+            .ensure_account("a@example.com", DEFAULT_INITIAL_USD_UNITS, 1_000_000)
             .unwrap();
         let result = market
             .place_limit_order(
                 "a@example.com",
                 Side::Buy,
                 10_000_000,
-                50_000_000,
+                500_000,
                 123,
             )
             .unwrap();
         let order_json = serde_json::to_value(order_response(&result.order)).unwrap();
         assert_eq!(order_json["id"], result.order.id);
         assert_eq!(order_json["price_cents"], "10000000");
-        assert_eq!(order_json["quantity_sats"], "50000000");
-        assert_eq!(order_json["remaining_sats"], "50000000");
+        assert_eq!(order_json["quantity_sats"], "500000");
+        assert_eq!(order_json["remaining_sats"], "500000");
 
         let trade = Trade {
             id: 3,
@@ -829,8 +865,56 @@ mod tests {
         let market = seeded_market(8_712_300);
         assert_eq!(market.best_bid(), Some(8_702_300));
         assert_eq!(market.best_ask(), Some(8_722_300));
-        assert_eq!(market.order_book_snapshot(20).bids.len(), 8);
-        assert_eq!(market.order_book_snapshot(20).asks.len(), 8);
+
+        let snapshot = market.order_book_snapshot(20);
+        assert_eq!(snapshot.bids.len(), 8);
+        assert_eq!(snapshot.asks.len(), 8);
+
+        let base_level_size = seeded_level_quantity_sats(8_712_300);
+        let (min_level_size, max_level_size) = seeded_quantity_bounds(base_level_size);
+        assert!(min_level_size < max_level_size);
+        assert!(
+            snapshot
+                .bids
+                .iter()
+                .chain(snapshot.asks.iter())
+                .all(|level| {
+                    level.quantity_sats >= min_level_size
+                        && level.quantity_sats <= max_level_size
+                })
+        );
+        assert!(snapshot
+            .bids
+            .iter()
+            .chain(snapshot.asks.iter())
+            .map(|level| level.quantity_sats)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            > 1);
+    }
+
+    #[test]
+    fn seeded_level_sizes_scale_with_demo_grant() {
+        assert_eq!(seeded_level_quantity_sats(10_000_000), 50_000);
+        assert_eq!(seeded_level_quantity_sats(5_000_000), 100_000);
+        assert_eq!(seeded_level_quantity_sats(4_000_000), 125_000);
+        assert_eq!(jittered_level_quantity_sats(1), 1);
+
+        let (min, max) = seeded_quantity_bounds(100_000);
+        assert_eq!((min, max), (60_000, 140_000));
+        for _ in 0..100 {
+            let size = jittered_level_quantity_sats(100_000);
+            assert!((min..=max).contains(&size));
+        }
+    }
+
+    #[test]
+    fn demo_grant_uses_equivalent_btc_at_starting_price() {
+        assert_eq!(DEFAULT_INITIAL_USD_DOLLARS, 1_000);
+        assert_eq!(initial_btc_sats_for_price(10_000_000), 1_000_000);
+        assert_eq!(initial_btc_sats_for_price(5_000_000), 2_000_000);
+        assert_eq!(btc_sats_for_usd_cents(100_000, 0), 0);
+        assert_eq!(AppState::new(5_000_000).initial_btc_sats, 2_000_000);
     }
 }
 
@@ -850,6 +934,13 @@ async fn main() {
         "Starting BTC price: ${}.{:02} (source: {price_source})",
         starting_price_cents / 100,
         starting_price_cents % 100
+    );
+    let initial_btc_sats = initial_btc_sats_for_price(starting_price_cents);
+    println!(
+        "Default demo grant: ${}.{:02} and {}",
+        DEFAULT_INITIAL_USD_DOLLARS,
+        0,
+        format_btc_sats(initial_btc_sats)
     );
     println!("Listening on http://{addr}");
     println!("UI: http://{addr}/");

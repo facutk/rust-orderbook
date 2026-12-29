@@ -42,7 +42,7 @@ function mergeTrades(current, incoming) {
 }
 
 function formatQty(sats) {
-  return formatDecimal(sats, 8, { trim: true });
+  return formatDecimal(sats, 8);
 }
 
 function sideLabel(side) {
@@ -506,7 +506,7 @@ export default function OrderbookPage({ email }) {
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="0.10000000"
+                placeholder="0.00100000"
                 value={quantity}
                 onChange={(event) => {
                   setQuantity(sanitizeDecimalInput(event.target.value));

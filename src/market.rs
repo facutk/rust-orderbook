@@ -14,8 +14,8 @@ pub const SATS_PER_BTC: i64 = 100_000_000;
 /// (1e-2 USD / BTC) * (1e-8 BTC) = 1e-10 USD.
 pub const USD_UNITS_PER_USD: i64 = 10_000_000_000;
 
-pub const DEFAULT_INITIAL_USD_UNITS: i64 = 100_000 * USD_UNITS_PER_USD;
-pub const DEFAULT_INITIAL_BTC_SATS: i64 = SATS_PER_BTC;
+pub const DEFAULT_INITIAL_USD_DOLLARS: i64 = 1_000;
+pub const DEFAULT_INITIAL_USD_UNITS: i64 = DEFAULT_INITIAL_USD_DOLLARS * USD_UNITS_PER_USD;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -183,13 +183,21 @@ impl Market {
         self.accounts.get(email.trim())
     }
 
-    /// Resets an account to the default demo balances. Fails if the account
+    /// Resets an account to the given demo balances. Fails if the account
     /// still has resting orders, because resetting would discard locked funds.
-    pub fn faucet_account(&mut self, email: &str) -> Result<&Account, MarketError> {
+    pub fn faucet_account(
+        &mut self,
+        email: &str,
+        usd_units: i64,
+        btc_sats: i64,
+    ) -> Result<&Account, MarketError> {
         let email = email.trim();
 
         if email.is_empty() {
             return Err(MarketError::InvalidEmail);
+        }
+        if usd_units < 0 || btc_sats < 0 {
+            return Err(MarketError::InvalidAmount);
         }
         if !self.open_orders(email).is_empty() {
             return Err(MarketError::HasOpenOrders);
@@ -205,8 +213,8 @@ impl Market {
                 locked_btc_sats: 0,
             });
 
-        account.available_usd_units = DEFAULT_INITIAL_USD_UNITS;
-        account.available_btc_sats = DEFAULT_INITIAL_BTC_SATS;
+        account.available_usd_units = usd_units;
+        account.available_btc_sats = btc_sats;
         account.locked_usd_units = 0;
         account.locked_btc_sats = 0;
 

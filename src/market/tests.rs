@@ -619,22 +619,41 @@ fn faucet_resets_balance_but_requires_no_open_orders() {
     let mut market = Market::new();
     market.ensure_account("alice", usd(10), 100).unwrap();
 
-    let account = market.faucet_account("alice").unwrap();
+    let demo_btc_sats = 10_000_000;
+    let account = market
+        .faucet_account("alice", DEFAULT_INITIAL_USD_UNITS, demo_btc_sats)
+        .unwrap();
     assert_eq!(account.available_usd_units, DEFAULT_INITIAL_USD_UNITS);
-    assert_eq!(account.available_btc_sats, DEFAULT_INITIAL_BTC_SATS);
+    assert_eq!(account.available_btc_sats, demo_btc_sats);
     assert_eq!(account.locked_usd_units, 0);
     assert_eq!(account.locked_btc_sats, 0);
 
     market
-        .place_limit_order("alice", Side::Buy, PRICE_100K, HALF_BTC, 1)
+        .place_limit_order("alice", Side::Buy, PRICE_100K, 100_000, 1)
         .unwrap();
     assert_eq!(
-        market.faucet_account("alice").unwrap_err(),
+        market
+            .faucet_account("alice", DEFAULT_INITIAL_USD_UNITS, demo_btc_sats)
+            .unwrap_err(),
         MarketError::HasOpenOrders
     );
 
     assert_eq!(
-        market.faucet_account("   ").unwrap_err(),
+        market
+            .faucet_account("   ", DEFAULT_INITIAL_USD_UNITS, demo_btc_sats)
+            .unwrap_err(),
         MarketError::InvalidEmail
+    );
+    assert_eq!(
+        market
+            .faucet_account("bob", -1, demo_btc_sats)
+            .unwrap_err(),
+        MarketError::InvalidAmount
+    );
+    assert_eq!(
+        market
+            .faucet_account("bob", DEFAULT_INITIAL_USD_UNITS, -1)
+            .unwrap_err(),
+        MarketError::InvalidAmount
     );
 }
