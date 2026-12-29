@@ -2,13 +2,24 @@ mod math;
 
 use std::path::PathBuf;
 
-use axum::{Json, Router, routing::get};
+use axum::{
+    Json, Router,
+    http::{HeaderValue, header},
+    response::IntoResponse,
+    routing::get,
+};
 use math::sum;
-use serde_json::{Value, json};
-use tower_http::services::ServeDir;
+use serde_json::json;
+use tower_http::{
+    services::{ServeDir, ServeFile},
+    set_header::SetResponseHeader,
+};
 
-async fn status() -> Json<Value> {
-    Json(json!({ "status": "ok" }))
+async fn status() -> impl IntoResponse {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({ "status": "ok" })),
+    )
 }
 
 fn dist_dir() -> PathBuf {
@@ -24,10 +35,32 @@ fn dist_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("frontend/dist")
 }
 
+fn with_cache_control<S>(
+    service: S,
+    cache_control: &'static str,
+) -> SetResponseHeader<S, HeaderValue> {
+    SetResponseHeader::overriding(
+        service,
+        header::CACHE_CONTROL,
+        HeaderValue::from_static(cache_control),
+    )
+}
+
 fn app() -> Router {
+    let dist = dist_dir();
+
+    let index = with_cache_control(ServeFile::new(dist.join("index.html")), "no-cache");
+    let assets = with_cache_control(
+        ServeDir::new(dist.join("assets")),
+        "public, max-age=31536000, immutable",
+    );
+    let fallback = with_cache_control(ServeDir::new(dist), "no-cache");
+
     Router::new()
         .route("/status", get(status))
-        .fallback_service(ServeDir::new(dist_dir()))
+        .route_service("/", index)
+        .nest_service("/assets", assets)
+        .fallback_service(fallback)
 }
 
 #[tokio::main]
