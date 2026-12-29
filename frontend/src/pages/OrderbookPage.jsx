@@ -8,6 +8,7 @@ import {
   notionalUsdUnits,
   parseBtcToSats,
   parsePriceToCents,
+  sanitizeDecimalInput,
   toDecimalInput,
 } from '../lib/money';
 
@@ -491,7 +492,7 @@ export default function OrderbookPage({ email }) {
                 placeholder={pricePlaceholder}
                 value={price}
                 onChange={(event) => {
-                  setPrice(event.target.value);
+                  setPrice(sanitizeDecimalInput(event.target.value));
                   setFeedback(null);
                 }}
               />
@@ -508,7 +509,7 @@ export default function OrderbookPage({ email }) {
                 placeholder="0.10000000"
                 value={quantity}
                 onChange={(event) => {
-                  setQuantity(event.target.value);
+                  setQuantity(sanitizeDecimalInput(event.target.value));
                   setFeedback(null);
                 }}
               />

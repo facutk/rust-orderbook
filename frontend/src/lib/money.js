@@ -24,6 +24,54 @@ function groupThousands(whole) {
 }
 
 /**
+ * Keeps only digits, dots, and commas from a raw text input. Commas are
+ * accepted because mobile decimal keyboards use the device locale separator.
+ */
+export function sanitizeDecimalInput(input) {
+  if (typeof input !== 'string') return '';
+  return input.replace(/[^\d.,]/g, '');
+}
+
+/**
+ * Normalizes decimal input using either "." or "," as the decimal separator,
+ * and tolerates common thousands grouping such as "1,000.50" or "1.000,50".
+ */
+function normalizeDecimalString(input) {
+  const value = input.trim().replace(/\s+/g, '');
+  if (!value) return '';
+
+  const dotCount = (value.match(/\./g) || []).length;
+  const commaCount = (value.match(/,/g) || []).length;
+
+  if (commaCount === 0) {
+    return value;
+  }
+
+  if (dotCount === 0) {
+    if (commaCount === 1) {
+      return value.replace(',', '.');
+    }
+    if (/^\d{1,3}(?:,\d{3})+$/.test(value)) {
+      return value.replace(/,/g, '');
+    }
+    return value;
+  }
+
+  if (value.lastIndexOf(',') > value.lastIndexOf('.')) {
+    if (/^\d{1,3}(?:\.\d{3})*,\d*$/.test(value)) {
+      return value.replace(/\./g, '').replace(',', '.');
+    }
+    return value;
+  }
+
+  if (/^\d{1,3}(?:,\d{3})*\.\d*$/.test(value)) {
+    return value.replace(/,/g, '');
+  }
+
+  return value;
+}
+
+/**
  * Parses a non-negative decimal string into an integer scaled by 10^decimals.
  * Throws if the input is empty, negative, malformed, or has too many decimals.
  */
@@ -32,7 +80,7 @@ export function parseDecimal(input, decimals) {
     throw new Error('Amount must be a string');
   }
 
-  const normalized = input.trim().replace(/,/g, '');
+  const normalized = normalizeDecimalString(input);
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
     throw new Error('Enter a valid non-negative number');
   }
