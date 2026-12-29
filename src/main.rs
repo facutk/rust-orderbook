@@ -1,25 +1,71 @@
 mod math;
 
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     Json, Router,
-    http::{HeaderValue, header},
+    extract::State,
+    http::{HeaderValue, StatusCode, header},
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
 };
 use math::sum;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tower_http::{
     services::{ServeDir, ServeFile},
     set_header::SetResponseHeader,
 };
 
+#[derive(Clone, Default)]
+struct AppState {
+    messages: Arc<Mutex<Vec<Message>>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct Message {
+    email: String,
+    message: String,
+}
+
 async fn status() -> impl IntoResponse {
     (
         [(header::CACHE_CONTROL, "no-store")],
         Json(json!({ "status": "ok" })),
     )
+}
+
+async fn create_message(
+    State(state): State<AppState>,
+    Json(payload): Json<Message>,
+) -> Result<(StatusCode, Json<Message>), (StatusCode, Json<serde_json::Value>)> {
+    let email = payload.email.trim();
+    let message = payload.message.trim();
+
+    if email.is_empty() || message.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "email and message are required" })),
+        ));
+    }
+
+    let stored = Message {
+        email: email.to_string(),
+        message: message.to_string(),
+    };
+
+    state
+        .messages
+        .lock()
+        .expect("messages mutex poisoned")
+        .push(stored.clone());
+
+    println!("New message from {}: {}", stored.email, stored.message);
+
+    Ok((StatusCode::CREATED, Json(stored)))
 }
 
 fn dist_dir() -> PathBuf {
@@ -58,9 +104,11 @@ fn app() -> Router {
 
     Router::new()
         .route("/status", get(status))
+        .route("/api/message", post(create_message))
         .route_service("/", index)
         .nest_service("/assets", assets)
         .fallback_service(fallback)
+        .with_state(AppState::default())
 }
 
 #[tokio::main]
