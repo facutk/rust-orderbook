@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   adjectives,
   animals,
@@ -32,6 +32,23 @@ function mergeMessages(current, incoming) {
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
+function subscribeToVisibility(callback) {
+  document.addEventListener('visibilitychange', callback);
+  return () => document.removeEventListener('visibilitychange', callback);
+}
+
+function getVisibilitySnapshot() {
+  return document.visibilityState === 'visible';
+}
+
+function usePageVisible() {
+  return useSyncExternalStore(
+    subscribeToVisibility,
+    getVisibilitySnapshot,
+    () => true,
+  );
+}
+
 export default function App() {
   const [email, setEmail] = useState(generateRandomEmail);
   const [message, setMessage] = useState('');
@@ -39,8 +56,11 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const messagesRef = useRef(null);
+  const isPageVisible = usePageVisible();
 
   useEffect(() => {
+    if (!isPageVisible) return;
+
     let cancelled = false;
 
     async function loadHistory() {
@@ -82,7 +102,7 @@ export default function App() {
       cancelled = true;
       eventSource.close();
     };
-  }, []);
+  }, [isPageVisible]);
 
   useEffect(() => {
     const container = messagesRef.current;
