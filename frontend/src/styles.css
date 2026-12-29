@@ -1,6 +1,6 @@
 :root {
   font-family: system-ui, -apple-system, sans-serif;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 *,
@@ -12,8 +12,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: #f5f5f5;
+  color: #111111;
 }
 
 #root,
@@ -32,12 +32,12 @@ body {
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
   padding: 0.9rem 1.5rem;
-  border-bottom: 1px solid #1e293b;
-  background: #111c2f;
+  border-bottom: 1px solid #e0e0e0;
+  background: #ffffff;
 }
 
 .brand {
-  color: #f8fafc;
+  color: #000000;
   font-size: 0.95rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -51,20 +51,20 @@ body {
 .nav-link {
   padding: 0.45rem 0.75rem;
   border-radius: 6px;
-  color: #94a3b8;
+  color: #555555;
   font-size: 0.9rem;
   font-weight: 500;
   text-decoration: none;
 }
 
 .nav-link:hover {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #eeeeee;
+  color: #000000;
 }
 
 .nav-link.active {
-  background: #1e293b;
-  color: #f8fafc;
+  background: #e5e5e5;
+  color: #000000;
 }
 
 .identity {
@@ -72,7 +72,7 @@ body {
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
-  color: #94a3b8;
+  color: #555555;
   font-size: 0.8rem;
 }
 
@@ -90,9 +90,9 @@ body {
 .card {
   width: min(94vw, 480px);
   padding: 2rem 2.5rem;
+  border: 1px solid #e0e0e0;
   border-radius: 12px;
-  background: #1e293b;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  background: #ffffff;
 }
 
 .empty-card {
@@ -101,16 +101,17 @@ body {
 
 h1 {
   margin: 0 0 1rem;
+  color: #000000;
   font-size: 1.25rem;
 }
 
 .identity input,
 .composer input {
   padding: 0.65rem 0.8rem;
-  border: 1px solid #334155;
+  border: 1px solid #cccccc;
   border-radius: 8px;
-  background: #0f172a;
-  color: #f8fafc;
+  background: #ffffff;
+  color: #111111;
   font: inherit;
 }
 
@@ -121,7 +122,7 @@ h1 {
 
 .identity input:focus,
 .composer input:focus {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid #444444;
   outline-offset: 2px;
 }
 
@@ -133,14 +134,14 @@ h1 {
   margin-top: 1rem;
   padding: 0.75rem;
   overflow-y: auto;
-  border: 1px solid #334155;
+  border: 1px solid #dcdcdc;
   border-radius: 8px;
-  background: #0f172a;
+  background: #f5f5f5;
 }
 
 .messages-empty {
   margin: auto;
-  color: #94a3b8;
+  color: #777777;
   font-size: 0.9rem;
   text-align: center;
 }
@@ -150,13 +151,14 @@ h1 {
   max-width: 85%;
   padding: 0.55rem 0.7rem;
   border-radius: 8px;
-  background: #334155;
+  background: #e5e5e5;
+  color: #000000;
   overflow-wrap: anywhere;
 }
 
 .message.own {
   align-self: flex-end;
-  background: #075985;
+  background: #d4d4d4;
 }
 
 .message-meta {
@@ -164,7 +166,7 @@ h1 {
   gap: 0.5rem;
   align-items: baseline;
   margin-bottom: 0.2rem;
-  color: #cbd5e1;
+  color: #555555;
   font-size: 0.72rem;
 }
 
@@ -194,34 +196,35 @@ h1 {
   padding: 0.65rem 1rem;
   border: 0;
   border-radius: 8px;
-  background: #38bdf8;
-  color: #0f172a;
+  background: #222222;
+  color: #ffffff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .composer button:hover:not(:disabled) {
-  background: #7dd3fc;
+  background: #444444;
 }
 
 .composer button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .muted {
-  color: #94a3b8;
+  color: #666666;
 }
 
 .success {
   margin: 0.75rem 0 0;
-  color: #4ade80;
+  color: #555555;
 }
 
 .error {
   margin: 0.75rem 0 0;
-  color: #f87171;
+  color: #111111;
+  font-weight: 600;
 }
 
 @media (max-width: 560px) {
