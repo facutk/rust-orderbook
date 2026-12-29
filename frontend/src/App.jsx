@@ -48,7 +48,7 @@ export default function App() {
 
         <div className="page">
           <Routes>
-            <Route path="/" element={<OrderbookPage />} />
+            <Route path="/" element={<OrderbookPage email={email} />} />
             <Route path="/chat" element={<ChatPage email={email} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
