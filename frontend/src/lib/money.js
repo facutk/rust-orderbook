@@ -23,13 +23,34 @@ function groupThousands(whole) {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+function normalizeUnicodeDigits(input) {
+  return input
+    .replace(/[\u0660-\u0669]/g, (char) => String(char.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (char) => String(char.charCodeAt(0) - 0x06f0))
+    .replace(/[\uff10-\uff19]/g, (char) => String(char.charCodeAt(0) - 0xff10));
+}
+
+function normalizeUnicodeSeparators(input) {
+  return input
+    .replace(/[\u066b\u3002\ufe52\uff0e]/g, '.')
+    .replace(/[\u060c\u201a\ufe50\uff0c]/g, ',');
+}
+
+function normalizeNumericCharacters(input) {
+  return normalizeUnicodeSeparators(normalizeUnicodeDigits(input));
+}
+
 /**
- * Keeps only digits, dots, and commas from a raw text input. Commas are
- * accepted because mobile decimal keyboards use the device locale separator.
+ * Keeps only digits and decimal separators, normalizes Unicode digits and
+ * locale-specific separator variants, and returns a canonical dot-decimal
+ * string suitable for the controlled input. Mobile decimal keypads may emit
+ * "," or other Unicode separators; those are converted to "." immediately so
+ * they can never be silently stripped and concatenate digits.
  */
 export function sanitizeDecimalInput(input) {
   if (typeof input !== 'string') return '';
-  return input.replace(/[^\d.,]/g, '');
+  const cleaned = normalizeNumericCharacters(input).replace(/[^\d.,]/g, '');
+  return normalizeDecimalString(cleaned);
 }
 
 /**
@@ -37,7 +58,7 @@ export function sanitizeDecimalInput(input) {
  * and tolerates common thousands grouping such as "1,000.50" or "1.000,50".
  */
 function normalizeDecimalString(input) {
-  const value = input.trim().replace(/\s+/g, '');
+  const value = normalizeNumericCharacters(input).trim().replace(/\s+/g, '');
   if (!value) return '';
 
   const dotCount = (value.match(/\./g) || []).length;

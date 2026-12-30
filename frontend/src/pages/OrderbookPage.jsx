@@ -489,6 +489,9 @@ export default function OrderbookPage({ email }) {
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder={pricePlaceholder}
                 value={price}
                 onChange={(event) => {
@@ -506,6 +509,9 @@ export default function OrderbookPage({ email }) {
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder="0.00100000"
                 value={quantity}
                 onChange={(event) => {
