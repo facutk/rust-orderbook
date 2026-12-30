@@ -657,3 +657,150 @@ fn faucet_resets_balance_but_requires_no_open_orders() {
         MarketError::InvalidAmount
     );
 }
+
+#[test]
+fn deposit_adds_available_balances_even_with_open_orders() {
+    let mut market = Market::new();
+    market.ensure_account("alice", usd(100), 100).unwrap();
+    market
+        .place_limit_order("alice", Side::Buy, PRICE_100K, 100_000, 1)
+        .unwrap();
+
+    let account = market
+        .deposit("alice", usd(1_000), 1_000_000)
+        .unwrap();
+    assert_eq!(account.available_usd_units, usd(1_000));
+    assert_eq!(account.locked_usd_units, usd(100));
+    assert_eq!(account.available_btc_sats, 1_000_100);
+    assert_eq!(account.locked_btc_sats, 0);
+
+    let account = market.deposit("alice", usd(25), 50).unwrap();
+    assert_eq!(account.available_usd_units, usd(1_025));
+    assert_eq!(account.available_btc_sats, 1_000_150);
+
+    let bob = market.deposit(" bob ", usd(5), 42).unwrap();
+    assert_eq!(bob.available_usd_units, usd(5));
+    assert_eq!(bob.available_btc_sats, 42);
+    assert_eq!(bob.locked_usd_units, 0);
+    assert_eq!(bob.locked_btc_sats, 0);
+
+    assert_eq!(
+        market.deposit("   ", 1, 0).unwrap_err(),
+        MarketError::InvalidEmail
+    );
+    assert_eq!(
+        market.deposit("alice", -1, 0).unwrap_err(),
+        MarketError::InvalidDepositAmount
+    );
+    assert_eq!(
+        market.deposit("alice", 0, -1).unwrap_err(),
+        MarketError::InvalidDepositAmount
+    );
+    assert_eq!(
+        market.deposit("alice", 0, 0).unwrap_err(),
+        MarketError::InvalidDepositAmount
+    );
+}
+
+#[test]
+fn deposit_overflow_is_atomic() {
+    let mut market = Market::new();
+    market.ensure_account("alice", i64::MAX, 100).unwrap();
+
+    assert_eq!(
+        market.deposit("alice", 1, 50).unwrap_err(),
+        MarketError::AmountOverflow
+    );
+    let alice = market.account("alice").unwrap();
+    assert_eq!(alice.available_usd_units, i64::MAX);
+    assert_eq!(alice.available_btc_sats, 100);
+
+    market.ensure_account("bob", 0, i64::MAX).unwrap();
+    assert_eq!(
+        market.deposit("bob", 50, 1).unwrap_err(),
+        MarketError::AmountOverflow
+    );
+    let bob = market.account("bob").unwrap();
+    assert_eq!(bob.available_usd_units, 0);
+    assert_eq!(bob.available_btc_sats, i64::MAX);
+}
+
+#[test]
+fn withdraw_removes_available_balances_and_respects_locks() {
+    let mut market = Market::new();
+    market.ensure_account("alice", usd(2_000), 300).unwrap();
+    market
+        .place_limit_order("alice", Side::Buy, PRICE_100K, 100_000, 1)
+        .unwrap();
+
+    let account = market.withdraw("alice", usd(1_000), 100).unwrap();
+    assert_eq!(account.available_usd_units, usd(900));
+    assert_eq!(account.locked_usd_units, usd(100));
+    assert_eq!(account.available_btc_sats, 200);
+    assert_eq!(account.locked_btc_sats, 0);
+
+    assert_eq!(
+        market.withdraw("alice", usd(901), 0).unwrap_err(),
+        MarketError::InsufficientUsd {
+            required: usd(901),
+            available: usd(900),
+        }
+    );
+    assert_eq!(
+        market.withdraw("alice", 0, 201).unwrap_err(),
+        MarketError::InsufficientBtc {
+            required: 201,
+            available: 200,
+        }
+    );
+
+    let account = market.withdraw("alice", usd(900), 200).unwrap();
+    assert_eq!(account.available_usd_units, 0);
+    assert_eq!(account.available_btc_sats, 0);
+    assert_eq!(account.locked_usd_units, usd(100));
+
+    assert_eq!(
+        market.withdraw("missing", 1, 0).unwrap_err(),
+        MarketError::AccountNotFound("missing".to_string())
+    );
+    assert_eq!(
+        market.withdraw("   ", 1, 0).unwrap_err(),
+        MarketError::InvalidEmail
+    );
+    assert_eq!(
+        market.withdraw("alice", -1, 0).unwrap_err(),
+        MarketError::InvalidWithdrawAmount
+    );
+    assert_eq!(
+        market.withdraw("alice", 0, 0).unwrap_err(),
+        MarketError::InvalidWithdrawAmount
+    );
+}
+
+#[test]
+fn withdraw_is_atomic_when_one_asset_is_insufficient() {
+    let mut market = Market::new();
+    market.ensure_account("alice", usd(1_000), 100).unwrap();
+
+    assert_eq!(
+        market.withdraw("alice", usd(500), 101).unwrap_err(),
+        MarketError::InsufficientBtc {
+            required: 101,
+            available: 100,
+        }
+    );
+    let alice = market.account("alice").unwrap();
+    assert_eq!(alice.available_usd_units, usd(1_000));
+    assert_eq!(alice.available_btc_sats, 100);
+
+    assert_eq!(
+        market.withdraw("alice", usd(1_001), 50).unwrap_err(),
+        MarketError::InsufficientUsd {
+            required: usd(1_001),
+            available: usd(1_000),
+        }
+    );
+    let alice = market.account("alice").unwrap();
+    assert_eq!(alice.available_usd_units, usd(1_000));
+    assert_eq!(alice.available_btc_sats, 100);
+}

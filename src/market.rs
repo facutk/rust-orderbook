@@ -98,6 +98,8 @@ pub enum MarketError {
     HasOpenOrders,
     SelfTrade,
     AmountOverflow,
+    InvalidDepositAmount,
+    InvalidWithdrawAmount,
 }
 
 impl fmt::Display for MarketError {
@@ -118,6 +120,8 @@ impl fmt::Display for MarketError {
             Self::HasOpenOrders => write!(f, "cancel open orders before resetting balances"),
             Self::SelfTrade => write!(f, "order would cross your own resting order"),
             Self::AmountOverflow => write!(f, "order notional is too large"),
+            Self::InvalidDepositAmount => write!(f, "deposit amount must be greater than zero"),
+            Self::InvalidWithdrawAmount => write!(f, "withdrawal amount must be greater than zero"),
         }
     }
 }
@@ -217,6 +221,90 @@ impl Market {
         account.available_btc_sats = btc_sats;
         account.locked_usd_units = 0;
         account.locked_btc_sats = 0;
+
+        Ok(account)
+    }
+
+    /// Adds paper funds to an account's available balances. Creates the
+    /// account if it does not exist. Existing locked balances are untouched.
+    pub fn deposit(
+        &mut self,
+        email: &str,
+        usd_units: i64,
+        btc_sats: i64,
+    ) -> Result<&Account, MarketError> {
+        let email = email.trim();
+
+        if email.is_empty() {
+            return Err(MarketError::InvalidEmail);
+        }
+        if usd_units < 0 || btc_sats < 0 || (usd_units == 0 && btc_sats == 0) {
+            return Err(MarketError::InvalidDepositAmount);
+        }
+
+        let account = self
+            .accounts
+            .entry(email.to_string())
+            .or_insert(Account {
+                available_usd_units: 0,
+                available_btc_sats: 0,
+                locked_usd_units: 0,
+                locked_btc_sats: 0,
+            });
+
+        let next_usd = account
+            .available_usd_units
+            .checked_add(usd_units)
+            .ok_or(MarketError::AmountOverflow)?;
+        let next_btc = account
+            .available_btc_sats
+            .checked_add(btc_sats)
+            .ok_or(MarketError::AmountOverflow)?;
+
+        account.available_usd_units = next_usd;
+        account.available_btc_sats = next_btc;
+
+        Ok(account)
+    }
+
+    /// Removes paper funds from an account's available balances. Locked
+    /// balances are untouched, and the withdrawal fails atomically if either
+    /// requested asset is insufficient.
+    pub fn withdraw(
+        &mut self,
+        email: &str,
+        usd_units: i64,
+        btc_sats: i64,
+    ) -> Result<&Account, MarketError> {
+        let email = email.trim();
+
+        if email.is_empty() {
+            return Err(MarketError::InvalidEmail);
+        }
+        if usd_units < 0 || btc_sats < 0 || (usd_units == 0 && btc_sats == 0) {
+            return Err(MarketError::InvalidWithdrawAmount);
+        }
+
+        let account = self
+            .accounts
+            .get_mut(email)
+            .ok_or_else(|| MarketError::AccountNotFound(email.to_string()))?;
+
+        if account.available_usd_units < usd_units {
+            return Err(MarketError::InsufficientUsd {
+                required: usd_units,
+                available: account.available_usd_units,
+            });
+        }
+        if account.available_btc_sats < btc_sats {
+            return Err(MarketError::InsufficientBtc {
+                required: btc_sats,
+                available: account.available_btc_sats,
+            });
+        }
+
+        account.available_usd_units -= usd_units;
+        account.available_btc_sats -= btc_sats;
 
         Ok(account)
     }

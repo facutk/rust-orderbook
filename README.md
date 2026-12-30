@@ -13,7 +13,8 @@ The market state lives in memory and resets whenever the server restarts. This i
 - Self-trade prevention
 - Exact integer money model: USD in `1e-10` USD units, BTC in satoshis, prices in cents per BTC
 - Real-time orderbook, trades, and balances over Server-Sent Events (SSE)
-- Demo accounts with `$1,000` plus the equivalent BTC at the startup price, reset via the faucet
+- Demo accounts with `$1,000` plus the equivalent BTC at the startup price
+- Deposit and Withdraw pages with quick paper USD/BTC actions and a demo balance reset
 - Seed liquidity from a demo market maker: 8 bid and 8 ask levels with randomized sizes
 - BTC/USD starting price fetched at startup from Coinbase Spot, with a Kraken fallback and a fixed offline fallback
 - Simple shared chat demo at `/#/chat`
@@ -29,7 +30,7 @@ src/
   math.rs            Small helper from the initial app scaffold
 frontend/
   src/App.jsx        HashRouter navigation, identity state, footer
-  src/pages/         OrderbookPage and ChatPage
+  src/pages/         OrderbookPage, FundingPage, and ChatPage
   src/lib/money.js   BigInt decimal parsing/formatting helpers
   src/styles.css     Neutral light theme and responsive layout
 ```
@@ -105,6 +106,8 @@ All monetary fields are decimal strings of the integer base units described abov
 | --- | --- | --- |
 | `GET` | `/status` | Health check |
 | `GET` | `/api/account?email=...` | Get an account, creating it with demo balances if needed |
+| `POST` | `/api/account/deposit` | Add paper USD and/or BTC to available balances |
+| `POST` | `/api/account/withdraw` | Remove available paper USD and/or BTC |
 | `POST` | `/api/account/faucet` | Reset demo balances when no open orders exist |
 | `GET` | `/api/orderbook` | Current orderbook snapshot and last trade price |
 | `GET` | `/api/orders?email=...` | List a user's open orders |

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import usePageVisible from '../hooks/usePageVisible';
+import { apiJson } from '../lib/api';
 import {
   formatBtc,
   formatDecimal,
@@ -11,17 +12,6 @@ import {
   sanitizeDecimalInput,
   toDecimalInput,
 } from '../lib/money';
-
-async function apiJson(url, options) {
-  const response = await fetch(url, options);
-  const body = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(body?.error ?? `HTTP ${response.status}`);
-  }
-
-  return body;
-}
 
 function formatTime(timestamp) {
   return new Date(timestamp).toLocaleTimeString([], {
@@ -49,6 +39,26 @@ function sideLabel(side) {
   return side === 'buy' ? 'Buy' : 'Sell';
 }
 
+function FlashValue({ as: Tag = 'span', className, value }) {
+  const previousValueRef = useRef(value);
+  const [flashCount, setFlashCount] = useState(0);
+
+  useLayoutEffect(() => {
+    if (previousValueRef.current === value) return;
+    previousValueRef.current = value;
+    setFlashCount((count) => count + 1);
+  }, [value]);
+
+  return (
+    <Tag
+      key={flashCount}
+      className={flashCount > 0 ? `${className} flash` : className}
+    >
+      {value}
+    </Tag>
+  );
+}
+
 export default function OrderbookPage({ email }) {
   const trimmedEmail = email.trim();
   const [account, setAccount] = useState(null);
@@ -65,7 +75,6 @@ export default function OrderbookPage({ email }) {
   const [quantity, setQuantity] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState(null);
-  const [resetting, setResetting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [accountRefreshKey, setAccountRefreshKey] = useState(0);
   const isPageVisible = usePageVisible();
@@ -300,31 +309,6 @@ export default function OrderbookPage({ email }) {
     }
   }
 
-  async function handleReset() {
-    if (!trimmedEmail) {
-      setFeedback({ type: 'error', text: 'Enter an email in the top bar first.' });
-      return;
-    }
-
-    setResetting(true);
-    setFeedback(null);
-
-    try {
-      const updated = await apiJson('/api/account/faucet', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedEmail }),
-      });
-      setAccount(updated);
-      setAccountError(null);
-      setFeedback({ type: 'success', text: 'Demo balances reset.' });
-    } catch (error) {
-      setFeedback({ type: 'error', text: error.message });
-    } finally {
-      setResetting(false);
-    }
-  }
-
   const asksDescending = [...book.asks].reverse();
   const pricePlaceholder =
     side === 'buy'
@@ -349,30 +333,32 @@ export default function OrderbookPage({ email }) {
             <>
               <div className="balance">
                 <span className="balance-label">Available USD</span>
-                <strong>{formatUsd(account.available_usd_units)}</strong>
-                <span className="balance-locked">
-                  Locked {formatUsd(account.locked_usd_units)}
-                </span>
+                <FlashValue
+                  as="strong"
+                  className="balance-value"
+                  value={formatUsd(account.available_usd_units)}
+                />
+                <FlashValue
+                  className="balance-locked balance-value"
+                  value={`Locked ${formatUsd(account.locked_usd_units)}`}
+                />
               </div>
               <div className="balance">
                 <span className="balance-label">Available BTC</span>
-                <strong>{formatBtc(account.available_btc_sats)}</strong>
-                <span className="balance-locked">
-                  Locked {formatBtc(account.locked_btc_sats)}
-                </span>
+                <FlashValue
+                  as="strong"
+                  className="balance-value"
+                  value={formatBtc(account.available_btc_sats)}
+                />
+                <FlashValue
+                  className="balance-locked balance-value"
+                  value={`Locked ${formatBtc(account.locked_btc_sats)}`}
+                />
               </div>
             </>
           ) : (
             <p className="muted">Loading account…</p>
           )}
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={handleReset}
-            disabled={resetting || !trimmedEmail}
-          >
-            {resetting ? 'Resetting…' : 'Reset demo balances'}
-          </button>
         </div>
       </header>
 

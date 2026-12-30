@@ -327,6 +327,15 @@ struct FaucetRequest {
     email: String,
 }
 
+#[derive(Deserialize)]
+struct FundsRequest {
+    email: String,
+    #[serde(default)]
+    usd_units: Option<String>,
+    #[serde(default)]
+    btc_sats: Option<String>,
+}
+
 fn default_order_type() -> String {
     "limit".to_string()
 }
@@ -619,6 +628,54 @@ async fn faucet_account(
     Ok(Json(account_response(email, account)))
 }
 
+async fn deposit_account(
+    State(state): State<AppState>,
+    Json(payload): Json<FundsRequest>,
+) -> Result<Json<AccountResponse>, ApiError> {
+    let email = payload.email.trim();
+    if email.is_empty() {
+        return Err(ApiError::bad_request("email is required"));
+    }
+
+    let usd_units = match payload.usd_units.as_deref() {
+        Some(value) => parse_int_field(value, "usd_units")?,
+        None => 0,
+    };
+    let btc_sats = match payload.btc_sats.as_deref() {
+        Some(value) => parse_int_field(value, "btc_sats")?,
+        None => 0,
+    };
+
+    let mut market = state.market.lock().expect("market mutex poisoned");
+    let account = market.deposit(email, usd_units, btc_sats)?;
+
+    Ok(Json(account_response(email, account)))
+}
+
+async fn withdraw_account(
+    State(state): State<AppState>,
+    Json(payload): Json<FundsRequest>,
+) -> Result<Json<AccountResponse>, ApiError> {
+    let email = payload.email.trim();
+    if email.is_empty() {
+        return Err(ApiError::bad_request("email is required"));
+    }
+
+    let usd_units = match payload.usd_units.as_deref() {
+        Some(value) => parse_int_field(value, "usd_units")?,
+        None => 0,
+    };
+    let btc_sats = match payload.btc_sats.as_deref() {
+        Some(value) => parse_int_field(value, "btc_sats")?,
+        None => 0,
+    };
+
+    let mut market = state.market.lock().expect("market mutex poisoned");
+    let account = market.withdraw(email, usd_units, btc_sats)?;
+
+    Ok(Json(account_response(email, account)))
+}
+
 async fn get_orderbook(State(state): State<AppState>) -> Json<OrderBookResponse> {
     let market = state.market.lock().expect("market mutex poisoned");
     Json(orderbook_response(&market))
@@ -773,6 +830,8 @@ fn app(state: AppState) -> Router {
         .route("/api/events", get(events))
         .route("/api/account", get(get_account))
         .route("/api/account/faucet", post(faucet_account))
+        .route("/api/account/deposit", post(deposit_account))
+        .route("/api/account/withdraw", post(withdraw_account))
         .route("/api/orderbook", get(get_orderbook))
         .route("/api/orders", get(list_orders))
         .route("/api/orders", post(create_order))
