@@ -17,7 +17,7 @@ function CountUpBalance({ value, format }) {
   return <strong>{format(display)}</strong>;
 }
 
-function FundingSkeleton({ mode }) {
+function FundingSkeleton() {
   return (
     <>
       <div
@@ -49,15 +49,13 @@ function FundingSkeleton({ mode }) {
         ))}
       </div>
 
-      {mode === 'deposit' && (
-        <section className="panel funding-reset-panel" aria-hidden="true">
-          <div className="funding-skeleton-copy">
-            <span className="skeleton skeleton-reset-title" />
-            <span className="skeleton skeleton-reset-text" />
-          </div>
-          <span className="skeleton skeleton-button skeleton-reset-button" />
-        </section>
-      )}
+      <section className="panel funding-reset-panel" aria-hidden="true">
+        <div className="funding-skeleton-copy">
+          <span className="skeleton skeleton-reset-title" />
+          <span className="skeleton skeleton-reset-text" />
+        </div>
+        <span className="skeleton skeleton-button skeleton-reset-button" />
+      </section>
     </>
   );
 }
@@ -203,7 +201,7 @@ export default function FundingPage({ email, mode }) {
           <p className="error">Account error: {accountError}</p>
         </section>
       ) : !account ? (
-        <FundingSkeleton mode={mode} />
+        <FundingSkeleton />
       ) : (
         <>
           <div className="funding-grid">
@@ -264,7 +262,7 @@ export default function FundingPage({ email, mode }) {
             </section>
           </div>
 
-          {mode === 'deposit' && (
+          {mode === 'deposit' ? (
             <section className="panel funding-reset-panel">
               <div>
                 <h2>Reset demo balances</h2>
@@ -281,6 +279,17 @@ export default function FundingPage({ email, mode }) {
               >
                 {busyAction === 'reset' ? 'Resetting…' : 'Reset demo balances'}
               </button>
+            </section>
+          ) : (
+            <section className="panel funding-reset-panel">
+              <div>
+                <h2>Before you withdraw</h2>
+                <p className="muted">
+                  Only available balances can be withdrawn. Open orders keep
+                  funds locked.
+                </p>
+              </div>
+              <span className="funding-side-note">Paper funds only</span>
             </section>
           )}
 

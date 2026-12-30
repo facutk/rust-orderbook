@@ -475,6 +475,20 @@ h1 {
   width: 10.5rem;
 }
 
+.funding-side-note {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #777777;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after {
     animation: none;
