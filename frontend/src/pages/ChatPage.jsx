@@ -106,7 +106,6 @@ export default function ChatPage({ email }) {
       }
 
       setMessage('');
-      setFeedback({ type: 'success', text: 'Message sent.' });
     } catch (error) {
       setFeedback({ type: 'error', text: `Failed to send: ${error.message}` });
     } finally {

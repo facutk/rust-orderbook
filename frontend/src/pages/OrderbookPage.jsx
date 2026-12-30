@@ -11,7 +11,11 @@ import {
   parsePriceToCents,
   sanitizeDecimalInput,
   toDecimalInput,
+  USD_UNITS_PER_USD,
 } from '../lib/money';
+
+const MIN_ORDER_USD_UNITS = 5n * USD_UNITS_PER_USD;
+const PRICE_STEP_CENTS = 10_000n;
 
 function formatTime(timestamp) {
   return new Date(timestamp).toLocaleTimeString([], {
@@ -76,12 +80,18 @@ export default function OrderbookPage({ email }) {
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [toast, setToast] = useState(null);
   const [accountRefreshKey, setAccountRefreshKey] = useState(0);
   const isPageVisible = usePageVisible();
   const emailRef = useRef(trimmedEmail);
   const seenTradeIdsRef = useRef(new Set());
   const defaultPriceSetRef = useRef(false);
+  const toastTimerRef = useRef(null);
   emailRef.current = trimmedEmail;
+
+  useEffect(() => {
+    return () => window.clearTimeout(toastTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!isPageVisible) return;
@@ -235,6 +245,108 @@ export default function OrderbookPage({ email }) {
       ? BigInt(bestAsk.price_cents) - BigInt(bestBid.price_cents)
       : null;
 
+  const referencePriceCents =
+    side === 'buy'
+      ? bestAsk?.price_cents ?? book.last_price_cents
+      : bestBid?.price_cents ?? book.last_price_cents;
+  const hasEnteredPrice = price.trim() !== '';
+  let quickFillPriceCents = null;
+  if (hasEnteredPrice) {
+    if (parsedPrice !== null && parsedPrice > 0n) {
+      quickFillPriceCents = parsedPrice;
+    }
+  } else if (referencePriceCents) {
+    quickFillPriceCents = BigInt(referencePriceCents);
+  }
+
+  const priceStepBaseCents =
+    parsedPrice !== null && parsedPrice > 0n
+      ? parsedPrice
+      : referencePriceCents
+        ? BigInt(referencePriceCents)
+        : null;
+  const canDecreasePrice =
+    priceStepBaseCents !== null && priceStepBaseCents > 1n;
+  const canIncreasePrice = priceStepBaseCents !== null;
+
+  let maxQuantitySats = null;
+  if (account && quickFillPriceCents !== null) {
+    maxQuantitySats =
+      side === 'buy'
+        ? BigInt(account.available_usd_units) / quickFillPriceCents
+        : BigInt(account.available_btc_sats);
+  }
+
+  let minQuantitySats = null;
+  if (quickFillPriceCents !== null) {
+    minQuantitySats =
+      (MIN_ORDER_USD_UNITS + quickFillPriceCents - 1n) / quickFillPriceCents;
+  }
+
+  const midQuantitySats =
+    maxQuantitySats !== null ? maxQuantitySats / 2n : null;
+  const canFillMin =
+    minQuantitySats !== null &&
+    maxQuantitySats !== null &&
+    minQuantitySats > 0n &&
+    minQuantitySats <= maxQuantitySats;
+  const canFillMid = midQuantitySats !== null && midQuantitySats > 0n;
+  const canFillMax = maxQuantitySats !== null && maxQuantitySats > 0n;
+
+  function adjustPrice(direction) {
+    if (priceStepBaseCents === null) return;
+
+    const nextCents =
+      direction === 'up'
+        ? priceStepBaseCents + PRICE_STEP_CENTS
+        : priceStepBaseCents - PRICE_STEP_CENTS;
+    const clampedCents = nextCents > 0n ? nextCents : 1n;
+    setPrice(toDecimalInput(clampedCents, 2, { trim: false }));
+    setFeedback(null);
+  }
+
+  function handlePriceKeyDown(event) {
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      adjustPrice('up');
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      adjustPrice('down');
+    }
+  }
+
+  function applyQuantityPreset(preset) {
+    const sats =
+      preset === 'min'
+        ? minQuantitySats
+        : preset === 'mid'
+          ? midQuantitySats
+          : maxQuantitySats;
+
+    if (sats === null || sats <= 0n) return;
+
+    if (!hasEnteredPrice && quickFillPriceCents !== null) {
+      setPrice(toDecimalInput(quickFillPriceCents, 2, { trim: false }));
+    }
+    setQuantity(toDecimalInput(sats, 8, { trim: true }));
+    setFeedback(null);
+  }
+
+  function showToast(text) {
+    window.clearTimeout(toastTimerRef.current);
+    setToast(text);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3500);
+  }
+
+  function dismissToast() {
+    window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = null;
+    setToast(null);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -274,13 +386,11 @@ export default function OrderbookPage({ email }) {
       });
 
       const tradeCount = result.trades?.length ?? 0;
-      setFeedback({
-        type: 'success',
-        text:
-          tradeCount > 0
-            ? `Order #${result.order.id} matched ${tradeCount} trade${tradeCount === 1 ? '' : 's'}.`
-            : `Order #${result.order.id} placed.`,
-      });
+      showToast(
+        tradeCount > 0
+          ? `Order #${result.order.id} matched ${tradeCount} trade${tradeCount === 1 ? '' : 's'}.`
+          : `Order #${result.order.id} placed.`,
+      );
       setQuantity('');
       setAccountRefreshKey((key) => key + 1);
     } catch (error) {
@@ -300,7 +410,7 @@ export default function OrderbookPage({ email }) {
       await apiJson(`/api/orders/${orderId}?email=${encodeURIComponent(trimmedEmail)}`, {
         method: 'DELETE',
       });
-      setFeedback({ type: 'success', text: `Order #${orderId} cancelled.` });
+      showToast(`Order #${orderId} cancelled.`);
       setAccountRefreshKey((key) => key + 1);
     } catch (error) {
       setFeedback({ type: 'error', text: error.message });
@@ -467,45 +577,103 @@ export default function OrderbookPage({ email }) {
           </div>
 
           <form className="trade-form" onSubmit={handleSubmit}>
-            <label htmlFor="order-price">
-              <span>Limit price (USD)</span>
-              <input
-                id="order-price"
-                name="price"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder={pricePlaceholder}
-                value={price}
-                onChange={(event) => {
-                  setPrice(sanitizeDecimalInput(event.target.value));
-                  setFeedback(null);
-                }}
-              />
-            </label>
+            <div className="price-field">
+              <label htmlFor="order-price">Limit price (USD)</label>
+              <div className="price-control">
+                <input
+                  id="order-price"
+                  name="price"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={pricePlaceholder}
+                  value={price}
+                  onKeyDown={handlePriceKeyDown}
+                  onChange={(event) => {
+                    setPrice(sanitizeDecimalInput(event.target.value));
+                    setFeedback(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="price-step"
+                  onClick={() => adjustPrice('down')}
+                  disabled={!canDecreasePrice}
+                  title="Decrease price by $100"
+                  aria-label="Decrease price by 100 dollars"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="price-step"
+                  onClick={() => adjustPrice('up')}
+                  disabled={!canIncreasePrice}
+                  title="Increase price by $100"
+                  aria-label="Increase price by 100 dollars"
+                >
+                  +
+                </button>
+              </div>
+            </div>
 
-            <label htmlFor="order-quantity">
-              <span>Quantity (BTC)</span>
-              <input
-                id="order-quantity"
-                name="quantity"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="0.00100000"
-                value={quantity}
-                onChange={(event) => {
-                  setQuantity(sanitizeDecimalInput(event.target.value));
-                  setFeedback(null);
-                }}
-              />
-            </label>
+            <div className="quantity-field">
+              <label htmlFor="order-quantity">
+                <span>Quantity (BTC)</span>
+                <input
+                  id="order-quantity"
+                  name="quantity"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="0.00100000"
+                  value={quantity}
+                  onChange={(event) => {
+                    setQuantity(sanitizeDecimalInput(event.target.value));
+                    setFeedback(null);
+                  }}
+                />
+              </label>
+              <div
+                className="quick-fill"
+                role="group"
+                aria-label="Quick fill quantity"
+              >
+                <button
+                  type="button"
+                  onClick={() => applyQuantityPreset('min')}
+                  disabled={!canFillMin}
+                  title="Set quantity to $5 equivalent"
+                  aria-label="Set quantity to 5 USD equivalent"
+                >
+                  Min
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyQuantityPreset('mid')}
+                  disabled={!canFillMid}
+                  title="Set quantity to half of available"
+                  aria-label="Set quantity to half of available"
+                >
+                  Mid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyQuantityPreset('max')}
+                  disabled={!canFillMax}
+                  title="Set quantity to maximum available"
+                  aria-label="Set quantity to maximum available"
+                >
+                  Max
+                </button>
+              </div>
+            </div>
 
             <div className="form-row">
               <span>Total (USD)</span>
@@ -619,6 +787,23 @@ export default function OrderbookPage({ email }) {
           )}
         </section>
       </div>
+
+      {toast && (
+        <div className="toast" role="status">
+          <span className="toast-icon" aria-hidden="true">
+            ✓
+          </span>
+          <span className="toast-message">{toast}</span>
+          <button
+            type="button"
+            className="toast-close"
+            onClick={dismissToast}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
     </main>
   );
 }

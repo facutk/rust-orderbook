@@ -692,6 +692,89 @@ h1 {
   outline-offset: 2px;
 }
 
+.price-field,
+.quantity-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.price-control {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.price-control input {
+  flex: 1;
+  min-width: 0;
+}
+
+.price-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.5rem;
+  padding: 0;
+  border: 1px solid #cccccc;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #222222;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.price-step:hover:not(:disabled) {
+  border-color: #bfbfbf;
+  background: #f0f0f0;
+}
+
+.price-step:focus-visible {
+  outline: 2px solid #444444;
+  outline-offset: 2px;
+}
+
+.price-step:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quick-fill {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.quick-fill button {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #d5d5d5;
+  border-radius: 6px;
+  background: #fafafa;
+  color: #444444;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quick-fill button:hover:not(:disabled) {
+  border-color: #c5c5c5;
+  background: #f0f0f0;
+  color: #111111;
+}
+
+.quick-fill button:focus-visible {
+  outline: 2px solid #444444;
+  outline-offset: 2px;
+}
+
+.quick-fill button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .form-row {
   display: flex;
   justify-content: space-between;
@@ -792,6 +875,90 @@ h1 {
   font-size: 0.85rem;
 }
 
+.toast {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: min(360px, calc(100vw - 2rem));
+  padding: 0.75rem 0.75rem 0.75rem 0.85rem;
+  border: 1px solid #9bc9ae;
+  border-left: 4px solid var(--bid);
+  border-radius: 8px;
+  background: var(--bid-bg-strong);
+  color: var(--bid-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+  animation: toast-in 180ms ease-out;
+}
+
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--bid);
+  color: #ffffff;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.toast-message {
+  flex: 1;
+}
+
+.toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bid-strong);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  background: rgba(23, 105, 63, 0.14);
+  color: var(--bid-strong);
+}
+
+.toast-close:focus-visible {
+  outline: 2px solid var(--bid-strong);
+  outline-offset: 2px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
 .footer {
   display: flex;
   align-items: center;
@@ -866,5 +1033,12 @@ h1 {
 
   .panel {
     padding: 0.9rem;
+  }
+
+  .toast {
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    max-width: none;
   }
 }
