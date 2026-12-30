@@ -40,7 +40,9 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
-          build-args: GIT_SHA=${{ github.sha }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
           push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
           load: ${{ github.event_name == 'pull_request' }}
           tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}

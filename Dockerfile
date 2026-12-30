@@ -1,15 +1,18 @@
 # syntax=docker/dockerfile:1
 
 ARG GIT_SHA=dev
+ARG VITE_GOOGLE_CLIENT_ID=
 
 # --- Frontend build ---
 FROM node:22-alpine AS frontend
+ARG VITE_GOOGLE_CLIENT_ID
 WORKDIR /app/frontend
 
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/ ./
+ENV VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID}
 RUN npm run build
 
 # --- Rust build ---

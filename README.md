@@ -18,6 +18,7 @@ The market state lives in memory and resets whenever the server restarts. This i
 - Seed liquidity from a demo market maker: 8 bid and 8 ask levels with randomized sizes
 - BTC/USD starting price fetched at startup from Coinbase Spot, with a Kraken fallback and a fixed offline fallback
 - Simple shared chat demo at `/#/chat`
+- Optional Google sign-in button that fills the demo identity email
 - Automatic reload when a new build is deployed and the page resumes
 - Light, responsive React UI using exact BigInt money helpers in the browser
 
@@ -33,6 +34,7 @@ frontend/
   src/App.jsx        HashRouter navigation, identity state, footer
   src/pages/         OrderbookPage, FundingPage, and ChatPage
   src/lib/money.js   BigInt decimal parsing/formatting helpers
+  src/lib/googleAuth.js  Google Identity Services loader and email lookup
   src/styles.css     Neutral light theme and responsive layout
 ```
 
@@ -89,8 +91,17 @@ Vite proxies `/status` and `/api/*` to `http://127.0.0.1:3000`. Open the Vite de
 | `GIT_SHA` | `dev` | Git commit returned by `/status`; set automatically by the Docker workflow |
 | `STARTING_PRICE_CENTS` | fetched at startup | Override the starting BTC price in integer cents |
 | `STARTING_PRICE_USD` | fetched at startup | Override the starting BTC price as a decimal USD string |
+| `VITE_GOOGLE_CLIENT_ID` | empty | Frontend build-time Google OAuth Web Client ID; enables the Google sign-in button |
 
 If neither price override is set, the server tries Coinbase Spot, then Kraken, then falls back to `$100,000.00` if both requests fail. The chosen price and source are printed on startup, along with the computed demo BTC grant.
+
+To enable Google sign-in locally, create a Google OAuth **Web application** client with `http://localhost:5173` and your production origin added under **Authorized JavaScript origins**, then put its Client ID in `frontend/.env.local`:
+
+```bash
+VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+```
+
+For deployments built by GitHub Actions, add a repository variable named `VITE_GOOGLE_CLIENT_ID` with the same value. The button is hidden for addresses already ending in `@gmail.com` and when no Client ID is configured.
 
 ### Tests and checks
 
@@ -142,7 +153,10 @@ curl -X POST http://127.0.0.1:3000/api/orders \
 The provided `Dockerfile` builds the frontend with Node, compiles the Rust release binary, and produces a slim Debian runtime image:
 
 ```bash
-docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t rust-orderbook .
+docker build \
+  --build-arg GIT_SHA=$(git rev-parse HEAD) \
+  --build-arg VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com \
+  -t rust-orderbook .
 docker run --rm -p 3000:3000 rust-orderbook
 ```
 
@@ -152,6 +166,6 @@ The container listens on `0.0.0.0:3000` by default. The GitHub Actions workflow 
 
 - In-memory state only; balances, orders, trades, and chat history are lost on restart
 - Limit orders only
-- No authentication; the email field is only a demo identity
+- No authentication; the email field is only a demo identity (Google sign-in is just a shortcut to fill in a Google email address)
 - No market-data feed after startup; the book is driven by seeded liquidity and user orders
 - No real money or exchange integration

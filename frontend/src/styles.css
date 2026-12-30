@@ -83,6 +83,7 @@ body {
 .identity {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-left: auto;
   color: #555555;
@@ -91,6 +92,28 @@ body {
 
 .identity input {
   width: min(42vw, 240px);
+  min-width: 0;
+}
+
+.icon-button.google-button {
+  border-color: #d5d5d5;
+  background: #ffffff;
+}
+
+.icon-button.google-button:hover {
+  border-color: #bbbbbb;
+  background: #f7f7f7;
+}
+
+.google-button svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.google-hint {
+  color: #777777;
+  font-size: 0.72rem;
+  white-space: nowrap;
 }
 
 .page {
