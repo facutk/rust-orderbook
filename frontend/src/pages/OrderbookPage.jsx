@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import DepthChart from '../components/DepthChart';
 import usePageVisible from '../hooks/usePageVisible';
 import { apiJson } from '../lib/api';
 import {
@@ -485,6 +486,8 @@ export default function OrderbookPage({ email }) {
               </span>
             </div>
           </div>
+
+          <DepthChart bids={book.bids} asks={book.asks} />
 
           <div className="book-tables">
             <table className="data-table">
