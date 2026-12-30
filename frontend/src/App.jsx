@@ -53,6 +53,16 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
+
+        <footer className="footer">
+          <a
+            href="https://github.com/facutk/rust-orderbook"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View on GitHub ↗
+          </a>
+        </footer>
       </div>
     </HashRouter>
   );
