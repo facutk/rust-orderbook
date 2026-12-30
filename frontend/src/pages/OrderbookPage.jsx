@@ -436,7 +436,7 @@ export default function OrderbookPage({ email }) {
     <main className="orderbook-page">
       <header className="page-header">
         <div>
-          <h1>BTC/USD Orderbook</h1>
+          <h1>BTC/USD Market</h1>
           <p className="muted">Paper trading · in-memory market</p>
         </div>
         <div className="account-summary" aria-label="Account balances">

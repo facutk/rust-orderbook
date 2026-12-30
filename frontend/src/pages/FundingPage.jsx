@@ -17,6 +17,51 @@ function CountUpBalance({ value, format }) {
   return <strong>{format(display)}</strong>;
 }
 
+function FundingSkeleton({ mode }) {
+  return (
+    <>
+      <div
+        className="funding-grid"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading account"
+      >
+        {[
+          { label: 'USD', tag: 'Paper dollars' },
+          { label: 'BTC', tag: 'Paper bitcoin' },
+        ].map((card) => (
+          <section
+            key={card.label}
+            className="panel funding-card"
+            aria-hidden="true"
+          >
+            <div className="panel-header">
+              <h2>{card.label}</h2>
+              <span className="funding-tag">{card.tag}</span>
+            </div>
+            <div className="funding-balance">
+              <span className="skeleton skeleton-label" />
+              <span className="skeleton skeleton-balance" />
+              <span className="skeleton skeleton-locked" />
+            </div>
+            <span className="skeleton skeleton-button" />
+          </section>
+        ))}
+      </div>
+
+      {mode === 'deposit' && (
+        <section className="panel funding-reset-panel" aria-hidden="true">
+          <div className="funding-skeleton-copy">
+            <span className="skeleton skeleton-reset-title" />
+            <span className="skeleton skeleton-reset-text" />
+          </div>
+          <span className="skeleton skeleton-button skeleton-reset-button" />
+        </section>
+      )}
+    </>
+  );
+}
+
 const COPY = {
   deposit: {
     title: 'Deposit paper funds',
@@ -158,9 +203,7 @@ export default function FundingPage({ email, mode }) {
           <p className="error">Account error: {accountError}</p>
         </section>
       ) : !account ? (
-        <section className="panel">
-          <p className="muted empty-note">Loading account…</p>
-        </section>
+        <FundingSkeleton mode={mode} />
       ) : (
         <>
           <div className="funding-grid">
