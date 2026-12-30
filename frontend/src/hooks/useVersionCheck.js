@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 
+const VERSION_CHECK_INTERVAL_MS = 30_000;
+export const BACKEND_RECONNECTED_EVENT = 'app:backend-reconnected';
+
 async function fetchGitSha() {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), 5000);
@@ -61,18 +64,35 @@ export default function useVersionCheck() {
       }
     }
 
+    function handleReconnect() {
+      checkForNewVersion();
+    }
+
+    function pollWhileVisible() {
+      if (document.visibilityState === 'visible') {
+        checkForNewVersion();
+      }
+    }
+
     checkForNewVersion();
+    const intervalId = window.setInterval(
+      pollWhileVisible,
+      VERSION_CHECK_INTERVAL_MS,
+    );
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', checkForNewVersion);
     window.addEventListener('online', checkForNewVersion);
     window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener(BACKEND_RECONNECTED_EVENT, handleReconnect);
 
     return () => {
       disposed = true;
+      window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', checkForNewVersion);
       window.removeEventListener('online', checkForNewVersion);
       window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener(BACKEND_RECONNECTED_EVENT, handleReconnect);
     };
   }, []);
 }

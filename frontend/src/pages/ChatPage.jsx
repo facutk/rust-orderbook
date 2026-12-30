@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import usePageVisible from '../hooks/usePageVisible';
+import { BACKEND_RECONNECTED_EVENT } from '../hooks/useVersionCheck';
 
 function formatTime(timestamp) {
   return new Date(timestamp).toLocaleTimeString([], {
@@ -52,6 +53,7 @@ export default function ChatPage({ email }) {
     const eventSource = new EventSource('/api/events');
 
     eventSource.onopen = () => {
+      window.dispatchEvent(new Event(BACKEND_RECONNECTED_EVENT));
       loadHistory();
     };
 

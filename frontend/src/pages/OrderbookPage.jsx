@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import DepthChart from '../components/DepthChart';
 import usePageVisible from '../hooks/usePageVisible';
+import { BACKEND_RECONNECTED_EVENT } from '../hooks/useVersionCheck';
 import { apiJson } from '../lib/api';
 import {
   formatBtc,
@@ -134,6 +135,7 @@ export default function OrderbookPage({ email }) {
 
     eventSource.onopen = () => {
       if (cancelled) return;
+      window.dispatchEvent(new Event(BACKEND_RECONNECTED_EVENT));
       loadBookAndTrades();
       setAccountRefreshKey((key) => key + 1);
     };
