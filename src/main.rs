@@ -51,6 +51,7 @@ struct AppState {
     market_tx: broadcast::Sender<MarketEvent>,
     market_seq: Arc<AtomicU64>,
     initial_btc_sats: i64,
+    git_sha: String,
 }
 
 impl AppState {
@@ -66,8 +67,19 @@ impl AppState {
             market_tx,
             market_seq: Arc::new(AtomicU64::new(0)),
             initial_btc_sats: initial_btc_sats_for_price(starting_price_cents),
+            git_sha: git_sha_from_env(),
         }
     }
+}
+
+fn normalize_git_sha(raw: Option<String>) -> String {
+    raw.map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "dev".to_string())
+}
+
+fn git_sha_from_env() -> String {
+    normalize_git_sha(std::env::var("GIT_SHA").ok())
 }
 
 fn initial_btc_sats_for_price(starting_price_cents: i64) -> i64 {
@@ -516,10 +528,14 @@ fn current_time_millis() -> u64 {
         .as_millis() as u64
 }
 
-async fn status() -> impl IntoResponse {
+fn status_payload(git_sha: &str) -> serde_json::Value {
+    json!({ "status": "ok", "git_sha": git_sha })
+}
+
+async fn status(State(state): State<AppState>) -> impl IntoResponse {
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(json!({ "status": "ok" })),
+        Json(status_payload(&state.git_sha)),
     )
 }
 
@@ -975,6 +991,17 @@ mod tests {
         assert_eq!(btc_sats_for_usd_cents(100_000, 0), 0);
         assert_eq!(AppState::new(5_000_000).initial_btc_sats, 2_000_000);
     }
+
+    #[test]
+    fn status_payload_includes_git_sha_from_env() {
+        assert_eq!(normalize_git_sha(None), "dev");
+        assert_eq!(normalize_git_sha(Some("   ".to_string())), "dev");
+        assert_eq!(normalize_git_sha(Some(" abc123 ".to_string())), "abc123");
+
+        let payload = status_payload(&AppState::new(5_000_000).git_sha);
+        assert_eq!(payload["status"], "ok");
+        assert!(payload["git_sha"].as_str().is_some_and(|sha| !sha.is_empty()));
+    }
 }
 
 #[tokio::main]
@@ -1001,9 +1028,11 @@ async fn main() {
         0,
         format_btc_sats(initial_btc_sats)
     );
+    let state = AppState::new(starting_price_cents);
+    println!("Git SHA: {}", state.git_sha);
     println!("Listening on http://{addr}");
     println!("UI: http://{addr}/");
-    axum::serve(listener, app(AppState::new(starting_price_cents)))
+    axum::serve(listener, app(state))
         .await
         .expect("server error");
 }

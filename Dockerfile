@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 
+ARG GIT_SHA=dev
+
 # --- Frontend build ---
 FROM node:22-alpine AS frontend
 WORKDIR /app/frontend
@@ -24,6 +26,7 @@ RUN touch src/main.rs && cargo build --release --locked
 # --- Runtime ---
 FROM debian:bookworm-slim AS runtime
 
+ARG GIT_SHA
 RUN useradd --system --create-home --uid 10001 app
 
 WORKDIR /app
@@ -31,7 +34,8 @@ COPY --from=backend /app/target/release/rust-orderbook /usr/local/bin/rust-order
 COPY --from=frontend /app/frontend/dist /app/frontend/dist
 
 ENV BIND_ADDR=0.0.0.0:3000 \
-    FRONTEND_DIST=/app/frontend/dist
+    FRONTEND_DIST=/app/frontend/dist \
+    GIT_SHA=${GIT_SHA}
 
 EXPOSE 3000
 USER app

@@ -10,6 +10,7 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router';
+import useVersionCheck from './hooks/useVersionCheck';
 import { generateRandomEmail } from './lib/identity';
 import ChatPage from './pages/ChatPage';
 import FundingPage from './pages/FundingPage';
@@ -199,6 +200,8 @@ function AppLayout() {
 }
 
 export default function App() {
+  useVersionCheck();
+
   return (
     <HashRouter>
       <AppLayout />

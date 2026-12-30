@@ -18,6 +18,7 @@ The market state lives in memory and resets whenever the server restarts. This i
 - Seed liquidity from a demo market maker: 8 bid and 8 ask levels with randomized sizes
 - BTC/USD starting price fetched at startup from Coinbase Spot, with a Kraken fallback and a fixed offline fallback
 - Simple shared chat demo at `/#/chat`
+- Automatic reload when a new build is deployed and the page resumes
 - Light, responsive React UI using exact BigInt money helpers in the browser
 
 ## Project layout
@@ -85,6 +86,7 @@ Vite proxies `/status` and `/api/*` to `http://127.0.0.1:3000`. Open the Vite de
 | --- | --- | --- |
 | `BIND_ADDR` | `127.0.0.1:3000` | Address and port for the Axum server |
 | `FRONTEND_DIST` | `frontend/dist` | Directory containing the built frontend |
+| `GIT_SHA` | `dev` | Git commit returned by `/status`; set automatically by the Docker workflow |
 | `STARTING_PRICE_CENTS` | fetched at startup | Override the starting BTC price in integer cents |
 | `STARTING_PRICE_USD` | fetched at startup | Override the starting BTC price as a decimal USD string |
 
@@ -104,7 +106,7 @@ All monetary fields are decimal strings of the integer base units described abov
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/status` | Health check |
+| `GET` | `/status` | Health check with `status` and `git_sha` |
 | `GET` | `/api/account?email=...` | Get an account, creating it with demo balances if needed |
 | `POST` | `/api/account/deposit` | Add paper USD and/or BTC to available balances |
 | `POST` | `/api/account/withdraw` | Remove available paper USD and/or BTC |
@@ -140,7 +142,7 @@ curl -X POST http://127.0.0.1:3000/api/orders \
 The provided `Dockerfile` builds the frontend with Node, compiles the Rust release binary, and produces a slim Debian runtime image:
 
 ```bash
-docker build -t rust-orderbook .
+docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t rust-orderbook .
 docker run --rm -p 3000:3000 rust-orderbook
 ```
 
